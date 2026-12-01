@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Recorder check</title>
+<style>body{font:15px system-ui;margin:30px}pre{background:#f4f4f4;padding:12px;border-radius:8px}</style></head>
+<body>
+<h1>Recorder check</h1>
+<p>Records a steady 220 Hz test tone through <code>js/core/recorder.js</code> (a fake microphone, nothing is captured from your mic),
+blocks the page for 400 ms in the middle, and checks the captured audio for clicks (waveform jumps) and wrong length.
+PASS means a busy page no longer damages recordings.</p>
+<pre id="out">running…</pre>
+<script type="module">
+import * as rec from "../js/core/recorder.js";
+
+const SR = 16000, F = 220;
+let ctx = null, gumCalls = 0;
+const streams = [];
+navigator.mediaDevices.getUserMedia = async () => {
+  gumCalls++;
+  await new Promise((r) => setTimeout(r, 150));      // like a permission prompt / device start
+  ctx = new AudioContext();
+  const o = ctx.createOscillator(), g = ctx.createGain(), d = ctx.createMediaStreamDestination();
+  o.frequency.value = F; g.gain.value = 0.3; o.connect(g); g.connect(d); o.start();
+  streams.push(d.stream);
+  return d.stream;
+};
+const allTracksEnded = () => streams.every((s) => s.getTracks().every((t) => t.readyState === "ended"));
+
+const record = (blockMs) => new Promise(async (resolve) => {
+  const t0 = performance.now();
+  await rec.startRec({ maxSec: 2.5, minSec: 0.1, onDone: (s) => resolve({ s, wall: (performance.now() - t0) / 1000 }) });
+  if (blockMs) setTimeout(() => { const end = performance.now() + blockMs; while (performance.now() < end) {} }, 1000);
+});
+
+/* Points where the samples stop following a clean sine wave (skipped or repeated audio). */
+function clicks(s) {
+  const k = 2 * Math.cos((2 * Math.PI * F) / SR), out = [];
+  for (let i = Math.round(0.15 * SR); i < s.length - 800; i++) {   // skip the test tone's own start
+    if (Math.abs(s[i] - (k * s[i - 1] - s[i - 2])) > 0.02) { out.push(+(i / SR).toFixed(3)); i += 160; }
+  }
+  return out;
+}
+
+const results = {};
+for (const [name, block] of [["calm page", 0], ["busy page (400 ms)", 400]]) {
+  const { s, wall } = await record(block);
+  if (ctx) ctx.close();
+  results[name] = { seconds: +(s.length / SR).toFixed(2), clicks: clicks(s) };
+}
+// At most one pair of jumps 10 ms apart is allowed: the fake microphone runs on its own audio clock
+// and the browser's MediaStream link occasionally drops or repeats one 10 ms frame. The bug this
+// guards against (page-thread capture on a busy page) gives 4-6 jumps about 85 ms apart.
+let pass = Object.values(results).every((r) => r.clicks.length <= 2 && r.seconds > 2.3 && r.seconds < 2.9);
+
+// A second tap while the microphone is still opening must not start a second recording.
+{
+  gumCalls = 0; streams.length = 0;
+  let done = 0;
+  const a = rec.startRec({ maxSec: 0.6, minSec: 0.1, onDone: () => done++ });
+  const b = rec.startRec({ maxSec: 0.6, minSec: 0.1, onDone: () => done++ });
+  await Promise.all([a, b]);
+  await new Promise((r) => setTimeout(r, 1200));
+  const ok = gumCalls === 1 && done === 1 && allTracksEnded() && !rec.isRecording();
+  results["double tap"] = { ok, gumCalls, onDoneCalls: done, micReleased: allTracksEnded() };
+  pass = pass && ok;
+}
+
+// Stop pressed while the microphone is still opening: nothing records, the mic is released.
+{
+  gumCalls = 0; streams.length = 0;
+  let got = "none";
+  const p = rec.startRec({ maxSec: 2, minSec: 0.1, onDone: (s, why) => (got = why) });
+  rec.stopRec(true);
+  const started = await p;
+  await new Promise((r) => setTimeout(r, 300));
+  const ok = started === false && !rec.isRecording() && allTracksEnded();
+  results["stop while opening"] = { ok, startReturned: started, onDone: got, micReleased: allTracksEnded() };
+  pass = pass && ok;
+}
+
+// The worklet fails to load: fall back to the old capture instead of failing or leaking the mic.
+{
+  const orig = AudioWorklet.prototype.addModule;
+  AudioWorklet.prototype.addModule = () => Promise.reject(new Error("blocked"));
+  streams.length = 0;
+  let r;
+  try { r = await record(0); } catch (e) { r = { error: String(e) }; }
+  AudioWorklet.prototype.addModule = orig;
+  if (ctx) ctx.close();
+  const ok = !!r.s && r.s.length / SR > 2.3 && allTracksEnded();
+  results["worklet blocked"] = { ok, seconds: r.s ? +(r.s.length / SR).toFixed(2) : null, error: r.error || null };
+  pass = pass && ok;
+}
+
+document.getElementById("out").textContent = (pass ? "PASS" : "FAIL") + "\n" + JSON.stringify(results, null, 2);
+document.title = pass ? "PASS" : "FAIL";
+</script>
+</body>
+</html>
