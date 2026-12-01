@@ -15,6 +15,37 @@ import tempfile
 import numpy as np
 
 import phonolens_core as pc
+from phonolens_reading import analyze_reading, band_for, sentence_ends
+from phonolens_respell import respell, syllables
+import phonolens_speak as speak
+from phonolens_wordchecks import (check_stress, find_insertions, prominence, stress_applies,
+                                  syllable_features)
+
+COACH_CONFIG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config", "coach.json")
+COACH_DEFAULTS = {"stress": {"w_dur": 1.0, "w_energy": 1.0, "w_pitch": 1.0, "margin": 0.8,
+                             "min_syllables_in_sentence": 3}}
+
+
+READING_CONFIG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config", "reading.json")
+
+
+def load_json_config(path):
+    """A JSON settings file as a dict ({} if missing)."""
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def load_coach_config(path=COACH_CONFIG):
+    """Coach settings (stress weights/margin), falling back to defaults key by key."""
+    cfg = {k: dict(v) for k, v in COACH_DEFAULTS.items()}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            for k, v in json.load(f).items():
+                if isinstance(v, dict):
+                    cfg.setdefault(k, {}).update(v)
+    return cfg
 
 SR = 16000
 FRAME_S = 0.02                 # wav2vec2: one output frame per 20 ms
@@ -213,6 +244,7 @@ class Engine:
         self.fe = Wav2Vec2FeatureExtractor.from_pretrained(model_dir)
         self.model = Wav2Vec2ForCTC.from_pretrained(model_dir).to(self.device).eval()
         self.scorer, self.norms, self.thresholds, self.formant_kw = None, None, {"_global": 0.0}, {}
+        self.coach_cfg = load_coach_config()
         if assets_dir and os.path.isdir(assets_dir):
             j = lambda n: os.path.join(assets_dir, n)
             if os.path.exists(j("scorer.joblib")):
@@ -243,7 +275,23 @@ class Engine:
         X = pd.DataFrame([{c: r.get(c, np.nan) for c in cols} for r in rows])[cols].astype(float)
         return np.clip(self.scorer["model"].predict(X), 0, 2)
 
-    def analyze(self, wav, text):
+    def analyze(self, wav, text, alternatives=None):
+        """Analyse a recording of `text`. For a single-word text, `alternatives` (ARPAbet strings
+        with stress digits) are accepted pronunciations: each is scored, the best is returned."""
+        words = split_words(text)
+        if not alternatives or len(words) != 1:
+            return self._analyze(wav, text)
+        forms = [None] + [pc.arpabet_to_phones_stress(a.split()) for a in alternatives]
+        results = [self._analyze(wav, text, form) for form in forms if form is None or form[0]]
+        ok = [r for r in results if "error" not in r]
+        if not ok:
+            return results[0]
+        best = max(ok, key=lambda r: r["overall"])
+        best["pron_used"] = best["words"][0]["respell"]
+        return best
+
+    def _analyze(self, wav, text, pron=None):
+        """pron: optional (phones, stress) overriding the dictionary form of a single-word text."""
         wav = np.asarray(wav, dtype=np.float32)
         if wav.ndim > 1:
             wav = wav.mean(axis=1)
@@ -253,8 +301,10 @@ class Engine:
             return {"error": "The recording is silent. Check your microphone."}
         if np.abs(wav).max() > 0:
             wav = wav / np.abs(wav).max() * 0.9
-        words = re.findall(r"[A-Za-z']+", text)
-        word_phones = [word_to_phones(w) for w in words]
+        words = split_words(text)
+        word_ps = [pron] if (pron and len(words) == 1) else [word_to_phones_stress(w) for w in words]
+        word_phones = [ph for ph, _ in word_ps]
+        word_stress = [st for _, st in word_ps]
         canon = [p for ph in word_phones for p in ph]
         if not canon:
             return {"error": "No English words found in the text."}
@@ -281,6 +331,8 @@ class Engine:
                     "score": score,
                     "start": _num(r["start"]), "end": _num(r["end"]),
                     "tip": pc.feedback_for(r["phone"], r["heard"]) if status in ("error", "almost") else None,
+                    "heard_respell": (heard_respell(ph, word_stress[wi], j, r["heard"])
+                                      if status in ("error", "almost") else None),
                 })
                 k += 1
         trim_word_silence(phones, wav)
@@ -292,20 +344,55 @@ class Engine:
                                "zF1": _num(r["zF1"]), "zF2": _num(r["zF2"]),
                                "ref_zF1": _num(ref.get("zF1")), "ref_zF2": _num(ref.get("zF2")),
                                "ok": ph["ok"]})
+        stress_out = self._word_stress(wav, words, word_phones, word_stress, phones)
+        word_of = [wi for wi, ph in enumerate(word_phones) for _ in ph]
+        extras = find_insertions(canon, word_of, recognised)
         word_scores = []
         for wi, w in enumerate(words):
             ps = [p for p in phones if p["word_index"] == wi]
+            extra = [{"phone": e["phone"]} for e in extras if e["word_index"] == wi]
             word_scores.append({"word": w, "score": round(float(np.mean([p["score"] for p in ps])), 1),
-                                "ok": all(p["ok"] for p in ps)})
+                                "ok": all(p["ok"] for p in ps) and not extra,
+                                "respell": respell(word_phones[wi], word_stress[wi]),
+                                "extra": extra, "stress": stress_out[wi]})
         tips = []
         for p in phones:
             if p["tip"] and p["tip"] not in tips:
                 tips.append(p["tip"])
         count = {s: sum(p["status"] == s for p in phones) for s in ("correct", "variant", "almost", "error")}
+        count["extra"] = len(extras)
+        count["stress"] = sum(1 for s in stress_out if s and s["flagged"])
         return {"text": text, "overall": round(float(np.mean(scores)) * 50, 1),
                 "summary": {"total": len(phones), **count},
                 "words": word_scores, "phones": phones, "vowels": vowels, "tips": tips,
                 "recognised": " ".join(recognised), "expected": " ".join(canon)}
+
+
+    def _word_stress(self, wav, words, word_phones, word_stress, phones):
+        """Per word: stress-check dict, or None when the word does not get a check.
+        Never touches phone scores or the overall score."""
+        cfg = self.coach_cfg["stress"]
+        out, todo = [None] * len(words), []
+        for wi in range(len(words)):
+            syls = syllables(word_phones[wi], word_stress[wi])
+            marks = [s["stress"] for s in syls]
+            if not wants_stress_check(words[wi], len(syls), 1 in marks, len(words) == 1, cfg["min_syllables_in_sentence"]):
+                continue
+            ps = [p for p in phones if p["word_index"] == wi]
+            spans = [(ps[s["vowel_index"]]["start"], ps[s["vowel_index"]]["end"]) for s in syls]
+            if any(a is None or b is None or b <= a for a, b in spans):
+                continue
+            todo.append((wi, marks.index(1), spans))
+        if todo:
+            f0_t, f0 = ((np.array([]), np.array([])) if not cfg["w_pitch"]       # pYIN is slow: skip it when
+                     else pc.pitch_track(wav, SR)[:2])                     # pitch is not used
+            for wi, expected, spans in todo:
+                prom = prominence(syllable_features(wav, spans, f0_t, f0, SR),
+                                  cfg["w_dur"], cfg["w_energy"], cfg["w_pitch"])
+                out[wi] = {**check_stress(expected, prom, cfg["margin"]),
+                           "syllables": respell(word_phones[wi], word_stress[wi]).split("-"),
+                           "prominence": [round(v, 3) for v in prom]}
+        return out
 
 
 def speech_gate(canon, recognised, text):
@@ -378,16 +465,62 @@ _LETTER_ARPA = {
 }
 
 
+def split_words(text):
+    """Words of a text: runs of letters and apostrophes that contain at least one letter
+    (a lone apostrophe or a number is not a word)."""
+    return re.findall(r"[A-Za-z']*[A-Za-z][A-Za-z']*", text)
+
+
+def is_acronym(word):
+    return len(word) > 1 and word.isalpha() and word.isupper()
+
+
+def word_to_phones_stress(word):
+    """(canonical phones, stress per phone) for one word; all-capital words of 2+ letters are
+    spelled out letter by letter, stressed on the last letter as in natural speech (jee-pee-YOO)."""
+    if is_acronym(word):
+        phones, _ = pc.arpabet_to_phones_stress(" ".join(_LETTER_ARPA[c] for c in word).split())
+        vowels = [i for i, p in enumerate(phones) if p in pc.VOWELS]
+        last_letter_vowel = max(i for i in vowels if i >= len(phones) - len(_LETTER_ARPA[word[-1]].split()))
+        return phones, [None if p not in pc.VOWELS else 1 if i == last_letter_vowel else 2
+                        for i, p in enumerate(phones)]
+    return pc.text_to_phones_stress(word)
+
+
+def wants_stress_check(word, n_syllables, has_primary, single_word, min_syllables_in_sentence):
+    """Stress check for this word? Not for acronyms (letter names are stressed evenly enough
+    that the check would only guess), otherwise as stress_applies decides."""
+    if is_acronym(word):
+        return False
+    return stress_applies(n_syllables, has_primary, single_word, min_syllables_in_sentence)
+
+
 def word_to_phones(word):
     """Canonical phones for one word; all-capital words of 2+ letters are spelled out."""
-    if len(word) > 1 and word.isalpha() and word.isupper():
-        return pc.arpabet_to_phones(" ".join(_LETTER_ARPA[c] for c in word).split())
-    return pc.text_to_phones(word)
+    return word_to_phones_stress(word)[0]
+
+
+def heard_respell(phones, stress, j, heard):
+    """Respelling of a word with phone j replaced by what was heard ('-' = left out)."""
+    phones, stress = list(phones), list(stress)
+    if heard == "-":
+        del phones[j], stress[j]
+    else:
+        phones[j] = heard
+        if heard in pc.VOWELS and stress[j] is None:
+            stress[j] = 0
+        elif heard not in pc.VOWELS:
+            stress[j] = None
+    return respell(phones, stress)
 
 
 def pronunciation(text):
     """Canonical phones per word, for showing the expected pronunciation before recording."""
-    return [{"word": w, "phones": word_to_phones(w)} for w in re.findall(r"[A-Za-z']+", text)]
+    out = []
+    for w in split_words(text):
+        phones, stress = word_to_phones_stress(w)
+        out.append({"word": w, "phones": phones, "stress": stress, "respell": respell(phones, stress)})
+    return out
 
 
 _tts_cache = {}
@@ -554,18 +687,84 @@ def build_gradio(engine):
 # =============================================================================
 # FastAPI backend (backup / for a React frontend later)
 # =============================================================================
-def build_api(engine):
-    from typing import Literal
+FEEDBACK_PATH = os.environ.get("PHONOLENS_FEEDBACK",
+                               os.path.join(os.path.dirname(os.path.abspath(__file__)), "feedback", "disputes.jsonl"))
+
+
+def speak_analysis(engine, transcriber, wav, prompt, cfg, question=""):
+    """The /speak report: Whisper words -> delivery metrics, plus pronunciation clarity from
+    Engine.analyze on each transcript segment (fillers left out of its text)."""
+    from fastapi import HTTPException
+    words, segments = transcriber(wav)
+    if speak.is_question_echo(speak.label_words(words), question):
+        raise HTTPException(422, "It sounds like you read the question aloud. Now answer it in your own words: "
+                                 "speak for 30 seconds to 2 minutes.")
+    rep = speak.delivery_report(words, pc.pitch_track(wav, SR, hop_ms=20.0)[1], cfg)
+    if rep["words"] < cfg["min_words"]:
+        raise HTTPException(422, "We couldn't hear enough of an answer. Speak for at least a few sentences.")
+    results = []
+    for seg in segments:
+        seg_words = [w for w in rep["transcript"]
+                     if w["kind"] != "filler" and seg["start"] - 0.05 <= w["start"] <= seg["end"] + 0.05]
+        text = " ".join(w["word"] for w in seg_words)
+        if not split_words(text):
+            continue
+        a, b = max(0, int((seg["start"] - 0.15) * SR)), min(len(wav), int((seg["end"] + 0.15) * SR))
+        try:
+            res = engine.analyze(wav[a:b], text)
+        except Exception:
+            continue
+        if "error" not in res:
+            results.append(res)
+    unclear = speak.least_clear(results, cfg["clarity_words"], cfg["clarity_min_letters"])
+    rep["metrics"]["clarity"] = {
+        "words": unclear, "verdict": "good" if not unclear else "ok" if len(unclear) <= 2 else "work",
+        "label": "Every word came through clearly." if not unclear else "A few words were less clear.",
+        "tip": "Nice, clear speech." if not unclear else "Practise these words slowly, then use them in a sentence."}
+    rep["prompt"] = prompt
+    rep["caveat"] = "The transcript is machine-made and may tidy up some mistakes."
+    return rep
+
+
+def build_api(engine, feedback_path=None, transcriber=None):
+    import threading
+    import time
+    from typing import Literal, Optional
     from fastapi import FastAPI, File, Form, HTTPException, Query, Response, UploadFile
     from fastapi.middleware.cors import CORSMiddleware
+    from pydantic import BaseModel, Field
 
     app = FastAPI(title="PhonoLens API", version="1.0")
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+    feedback_path = feedback_path or FEEDBACK_PATH
+    feedback_lock = threading.Lock()
+    transcriber = transcriber or speak.Transcriber()
+
+    class Dispute(BaseModel):
+        """A learner's "this seems wrong" report. Only the verdict is kept, never audio."""
+        text: str = Field(..., min_length=1, max_length=300)
+        word: str = Field(..., min_length=1, max_length=60)
+        expected: str = Field("", max_length=12)
+        heard: str = Field("", max_length=12)
+        score: Optional[float] = Field(None, ge=0, le=100)
+        status: Literal["error", "almost", "variant", "correct", "stress", "extra"]
+        comment: str = Field("", max_length=500)
+
+    @app.post("/feedback")
+    def feedback(d: Dispute):
+        """Append one disputed verdict as a JSON line (opt-in from the web app)."""
+        row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), **d.model_dump()}
+        with feedback_lock:
+            os.makedirs(os.path.dirname(feedback_path), exist_ok=True)
+            with open(feedback_path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        return {"saved": True}
 
     @app.get("/health")
     def health():
         return {"status": "ok", "device": engine.device, "scorer": engine.scorer is not None,
-                "norms": engine.norms is not None}
+                "norms": engine.norms is not None,
+                "whisper": "loaded" if transcriber.loaded else "not_loaded"}
 
     @app.get("/prompts")
     def prompts():
@@ -593,15 +792,68 @@ def build_api(engine):
         return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=86400"})
 
     @app.post("/analyze")
-    async def analyze(audio: UploadFile = File(...), text: str = Form(...)):
-        data = await audio.read()
+    def analyze(audio: UploadFile = File(...), text: str = Form(...), alts: Optional[str] = Form(None)):
+        # Plain `def`: FastAPI runs it in its thread pool, so analysis doesn't block the server.
+        alternatives = None
+        if alts:
+            try:
+                alternatives = json.loads(alts)
+            except ValueError:
+                raise HTTPException(400, "alts must be a JSON list of ARPAbet strings.")
+            if not (isinstance(alternatives, list) and all(isinstance(a, str) for a in alternatives)):
+                raise HTTPException(400, "alts must be a JSON list of ARPAbet strings.")
+        data = audio.file.read()
         try:
             wav = decode_audio(data, audio.filename or "audio")
         except Exception as e:
             raise HTTPException(400, f"Could not decode audio: {e}")
-        res = engine.analyze(wav, text)
+        res = engine.analyze(wav, text, alternatives=alternatives)
         if "error" in res:
             raise HTTPException(422, res["error"])
         return res
+
+    reading_cfg = load_json_config(READING_CONFIG)
+
+    @app.post("/reading")
+    def reading(audio: UploadFile = File(...), text: str = Form(..., max_length=3000),
+                level: str = Form("")):
+        """Reading fluency report for a passage read aloud (words correct per minute, etc.)."""
+        rows = [(w, word_to_phones(w), e) for w, e in zip(split_words(text), sentence_ends(text))]
+        rows = [r for r in rows if r[1]]
+        pairs = [(w, ph) for w, ph, _ in rows]
+        if not pairs:
+            raise HTTPException(422, "The passage has no English words.")
+        if len(pairs) > 400:
+            raise HTTPException(422, "The passage is too long. Use up to 400 words.")
+        try:
+            wav = decode_audio(audio.file.read(), audio.filename or "audio")
+        except Exception as e:
+            raise HTTPException(400, f"Could not decode audio: {e}")
+        if len(wav) > reading_cfg.get("max_seconds", 150) * SR * 1.1:
+            raise HTTPException(422, "The recording is too long. Read for up to two and a half minutes.")
+        res = analyze_reading(engine.log_probs, wav, SR, [w for w, _ in pairs], [ph for _, ph in pairs], reading_cfg,
+                              ends=[e for _, _, e in rows])
+        if "error" in res:
+            raise HTTPException(422, res["error"])
+        res["level"] = level
+        res["band"] = band_for(res["summary"]["wcpm"], level, reading_cfg.get("bands", {}))
+        return res
+
+    speak_cfg = speak.load_config()
+
+    @app.post("/speak")
+    def speak_report(audio: UploadFile = File(...), prompt: str = Form("", max_length=60),
+                     question: str = Form("", max_length=300)):
+        """Interview / presentation delivery report on free speech (pace, pauses, fillers,
+        voice variety, least clear words). Audio is transcribed locally and not kept."""
+        try:
+            wav = decode_audio(audio.file.read(), audio.filename or "audio")
+        except Exception as e:
+            raise HTTPException(400, f"Could not decode audio: {e}")
+        if len(wav) > speak_cfg["max_seconds"] * SR * 1.1:
+            raise HTTPException(422, "The answer is too long. Answer in up to two minutes.")
+        if len(wav) < SR or np.abs(wav).max() < 1e-4:
+            raise HTTPException(422, "We couldn't hear an answer. Check your microphone and try again.")
+        return speak_analysis(engine, transcriber, wav, prompt, speak_cfg, question)
 
     return app
