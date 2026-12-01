@@ -6,7 +6,7 @@ src/phonolens-app/
 *.joblib
 
 # data
-data/
+/data/
 *.wav
 *.webm
 
@@ -16,3 +16,6 @@ __pycache__/
 .venv/
 venv/
 .env
+
+# learners' disputed verdicts (opt-in, no audio)
+src/feedback/
