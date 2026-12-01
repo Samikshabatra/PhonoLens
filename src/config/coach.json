@@ -1,0 +1,10 @@
+{
+  "stress": {
+    "w_dur": 1.0,
+    "w_energy": 0.5,
+    "w_pitch": 0.0,
+    "margin": 0.9,
+    "min_syllables_in_sentence": 3,
+    "_tuning": "2026-12-02, scripts/tune_stress.py on en-IN reference voices (2 voices x normal/slow; 106 single words, 164 words in sentences). With pitch included (1,1,1) false flags were 32% at margin 0.8 and 22% even at 1.5: pitch follows sentence melody more than word stress in Indian English. These settings: false flags 2.8% single words, 4.3% in sentences. Hit rate on wrong-stress speech not yet measured (needs recordings: --wrong DIR)."
+  }
+}
