@@ -10,8 +10,10 @@ joblib
 matplotlib
 g2p_en
 nltk
+regex>=2025.10.22,<2026.11  # transformers needs >=2025.10.22; newer unsigned builds are blocked by Windows Smart App Control (2025.11.3 works)
 fastapi
 uvicorn
 python-multipart
 gradio
 edge-tts
+faster-whisper  # interview coach: local speech-to-text with word timestamps
