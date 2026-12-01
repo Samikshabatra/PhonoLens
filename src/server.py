@@ -6,8 +6,8 @@
 import argparse, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from fastapi.staticfiles import StaticFiles
 from phonolens_app import Engine, build_api, build_gradio
+from webstatic import NoCacheStaticFiles
 
 MODEL_DIR = os.environ.get("PHONOLENS_MODEL", os.path.join(HERE, "phonolens-ft"))
 ASSETS_DIR = os.environ.get("PHONOLENS_ASSETS", os.path.join(HERE, "phonolens-app"))
@@ -19,7 +19,7 @@ app = build_api(engine)
 def mount_web(app):
     """Serve the web front end at /. Mounted last so API routes and /ui take precedence."""
     if os.path.isdir(WEB_DIR):
-        app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
+        app.mount("/", NoCacheStaticFiles(directory=WEB_DIR, html=True), name="web")
     return app
 
 
