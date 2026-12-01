@@ -1,0 +1,23 @@
+{
+  "leniency": 0.5,
+  "hesitation_s": 0.8,
+  "long_pause_s": 2.0,
+  "chunk_s": 20,
+  "max_seconds": 150,
+  "bands": {
+    "6-8": [
+      80,
+      120
+    ],
+    "9-10": [
+      90,
+      130
+    ],
+    "11-12": [
+      100,
+      140
+    ]
+  },
+  "_note": "Approximate words-correct-per-minute bands [building from, on track from] for English read aloud by Indian students reading in a second language, adapted down from published oral reading fluency norms. Teachers can change them. leniency: a word counts as correct when at least this share of its sounds is heard exactly.",
+  "_tuning": "2026-12-02, scripts/tune_reading.py on the 9 built-in passages read by the en-IN reference voices (2 voices x normal/slow, ~3,500 words, all read correctly): words wrongly marked misread at leniency 0.3: 3.5%, 0.4: 5.2%, 0.5: 5.4%, 0.6: 11.0%, 0.7: 23.4%. Kept 0.5 until teacher-marked student recordings show how many real misreads a lower value would miss (run the script with a folder)."
+}
