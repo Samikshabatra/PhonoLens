@@ -1,0 +1,18 @@
+{
+  "prompts": [
+    {"id": "about_you", "group": "Interview", "title": "Tell me about yourself",
+     "hint": "Present, past, future: what you do now, one thing you did well, and what you want next. Aim for about one minute."},
+    {"id": "strengths", "group": "Interview", "title": "What are your strengths and weaknesses?",
+     "hint": "One real strength with a short example, then one weakness and what you are doing about it."},
+    {"id": "why_role", "group": "Interview", "title": "Why do you want this role or course?",
+     "hint": "Connect what they offer to what you have done and where you want to go."},
+    {"id": "project", "group": "Interview", "title": "Describe a project you worked on",
+     "hint": "The problem, your part in it, one difficulty you solved, and the result."},
+    {"id": "viva", "group": "Viva", "title": "Explain your project to the examiner",
+     "hint": "Start with the aim in one sentence, then the method, the main result and one limitation."},
+    {"id": "presentation", "group": "Presentation", "title": "Open a presentation",
+     "hint": "Greet the audience, say what the talk is about and why it matters, and give the three parts you will cover."},
+    {"id": "own", "group": "Your own", "title": "Your own question",
+     "hint": "Type the question you want to practise, then answer it aloud."}
+  ]
+}
