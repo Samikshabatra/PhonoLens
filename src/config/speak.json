@@ -1,0 +1,13 @@
+{
+  "max_seconds": 120,
+  "min_words": 5,
+  "pause_s": 0.6,
+  "long_pause_s": 2.0,
+  "pace_wpm": {"good": [120, 160], "ok": [100, 180]},
+  "long_pauses_per_min": {"good": [0, 1], "ok": [0, 3]},
+  "fillers_per_min": {"good": [0, 3], "ok": [0, 6]},
+  "variety_semitones": {"good": [2.5, 99], "ok": [1.5, 99]},
+  "clarity_words": 5,
+  "clarity_min_letters": 3,
+  "_note": "Interview Coach thresholds. Each metric has [low, high] bands: inside 'good' = good, inside 'ok' = ok, else work on it. Pace band follows the usual 120-160 words per minute for clear spoken English; variety is the spread (standard deviation) of pitch in semitones over voiced speech, below about 1.5 sounds flat. Starting values, adjust freely."
+}
