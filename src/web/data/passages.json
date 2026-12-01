@@ -1,0 +1,45 @@
+{
+  "levels": [
+    {"id": "6-8", "title": "Class 6 to 8"},
+    {"id": "9-10", "title": "Class 9 and 10"},
+    {"id": "11-12", "title": "Class 11, 12 and college"}
+  ],
+  "passages": [
+    {
+      "id": "kite", "level": "6-8", "title": "The red kite",
+      "text": "Every winter, my grandfather and I make a kite together. We use thin paper, two light sticks and a long roll of string. This year we chose bright red paper, so that we could see the kite from far away. On a windy Sunday morning, we carried it to the open field near the river. At first it fell again and again. Then a strong wind lifted it high above the trees, and we both laughed and cheered."
+    },
+    {
+      "id": "market", "level": "6-8", "title": "A visit to the market",
+      "text": "On Saturday, my mother took me to the vegetable market. The stalls were full of colour: green spinach, orange carrots, purple brinjals and shiny red tomatoes. One old man was selling mangoes from a wooden cart. He let me taste a small slice, and it was very sweet. We bought a bag of potatoes, some onions and a bunch of bananas. On the way home, I carried the lightest bag and counted the change."
+    },
+    {
+      "id": "library", "level": "6-8", "title": "The school library",
+      "text": "Our school library is a quiet room on the first floor. It has tall shelves of books, a few computers and a big window that looks out at a neem tree. Every Thursday, our class visits the library for one hour. I like stories about space and animals the most. Last week I borrowed a book about whales. I learned that a blue whale's heart is as big as a small car."
+    },
+    {
+      "id": "rain", "level": "9-10", "title": "When the monsoon arrives",
+      "text": "The first monsoon shower changes everything in a few minutes. The dry, dusty air suddenly smells of wet earth, and children run outside to feel the cool drops on their faces. Farmers watch the sky carefully, because the rain decides when they can sow their seeds. In cities, however, heavy rain can flood roads and slow down traffic for hours. Scientists study wind patterns and ocean temperatures to predict when the monsoon will arrive. Their forecasts help farmers plan their work and help cities prepare their drains. Even with modern tools, the monsoon still surprises us every year."
+    },
+    {
+      "id": "inventor", "level": "9-10", "title": "A young inventor",
+      "text": "When Meera was fourteen, she noticed that her grandmother found it hard to remember when to take her medicines. Instead of writing notes on paper, Meera decided to build a simple reminder box. She used an old phone charger, a small speaker and a few lights that she bought from a local electronics shop. Every evening after school, she tested different designs. Some failed completely, but each mistake taught her something useful. After two months, the box could play a short tune and light up at the right time. Her grandmother never missed a dose again, and Meera's project won a prize at the district science fair."
+    },
+    {
+      "id": "bridge", "level": "9-10", "title": "Building a bridge",
+      "text": "Building a bridge across a wide river is a difficult engineering problem. Engineers must first study the soil at the bottom of the river, because the bridge needs strong foundations. They also measure how fast the water flows during the rainy season, when the river is at its highest. Next, they choose a design. Some bridges hang from steel cables, while others rest on solid arches. Every design must carry heavy trucks, resist strong winds and survive small earthquakes. Before construction begins, the engineers build computer models to test their ideas. A good bridge can safely serve people for more than a hundred years."
+    },
+    {
+      "id": "sleep", "level": "11-12", "title": "Why sleep matters",
+      "text": "Many students believe that staying awake late into the night is the best way to prepare for an examination. Research suggests the opposite. During deep sleep, the brain replays and organises the information we learned during the day, which makes memories more stable and easier to recall. Students who sleep for seven to eight hours usually solve problems faster and make fewer careless mistakes. Lack of sleep, on the other hand, affects concentration, mood and even the immune system. Experts recommend a regular bedtime, a quiet and dark room, and less screen time before sleeping. These habits may seem simple, yet they can improve both performance and wellbeing more than an extra hour of revision."
+    },
+    {
+      "id": "solar", "level": "11-12", "title": "The rise of solar power",
+      "text": "Over the past decade, solar power has become one of the fastest growing sources of electricity in India. The cost of solar panels has fallen sharply, and large solar parks now supply power to millions of homes. Rooftop systems allow schools, hospitals and small businesses to produce their own electricity and reduce their monthly bills. However, the sun does not shine at night, and cloudy weather reduces output. To solve this problem, engineers are developing better batteries and smarter electricity grids that balance supply and demand. Policy makers must also train skilled technicians and recycle old panels responsibly. If these challenges are managed well, solar energy could play a central role in a cleaner and more secure energy future."
+    },
+    {
+      "id": "interview", "level": "11-12", "title": "Preparing for an interview",
+      "text": "A job interview is not only a test of knowledge but also a conversation in which the employer tries to understand how you think. Good preparation begins with research. Read about the organisation, its products and its recent achievements, and think about how your skills match the role. Next, practise answering common questions aloud rather than in your head, because speaking helps you organise your ideas clearly. Prepare short examples from your projects or internships that show problem solving, teamwork and responsibility. On the day of the interview, arrive early, listen carefully to each question and take a moment before answering. Finally, ask one or two thoughtful questions of your own. This shows genuine interest and confidence."
+    }
+  ]
+}
