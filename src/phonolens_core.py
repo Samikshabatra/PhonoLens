@@ -143,6 +143,27 @@ def arpabet_to_phones(seq):
     return out
 
 
+def arpabet_to_phones_stress(seq):
+    """Like arpabet_to_phones, but also returns stress per phone:
+    0/1/2 for vowels (None if the vowel carries no digit), None for consonants."""
+    phones, stress = [], []
+    for a in seq:
+        letters = "".join(ch for ch in a.upper() if ch.isalpha())
+        if letters not in ARPA2IPA:
+            continue
+        p = ARPA2IPA[letters]
+        digits = [ch for ch in a if ch.isdigit()]
+        phones.append(p)
+        stress.append(int(digits[0]) if (digits and p in VOWELS) else None)
+    return phones, stress
+
+
+def text_to_phones_stress(text):
+    """English text -> (canonical phones, stress per phone), via the same g2p_en instance."""
+    text_to_phones("")                       # make sure the shared G2P instance exists
+    return arpabet_to_phones_stress([t for t in _G2P(text) if t.strip()])
+
+
 # =============================================================================
 # 2. ALIGNMENT + MDD METRICS
 # =============================================================================
