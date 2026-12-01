@@ -142,14 +142,34 @@ Phonolens/
 │   │                        #   formants), CTC forced alignment, Lobanov normalisation
 │   ├── phonolens_app.py     # inference engine, GOP features, scoring, speech gate,
 │   │                        #   reference voice (TTS), Gradio UI, FastAPI
+│   ├── phonolens_respell.py # plain-English respelling (VEJ-tuh-bul) and syllables
+│   ├── phonolens_wordchecks.py # extra-sound and word-stress checks
+│   ├── phonolens_reading.py # reading fluency: chunking, word results, WCPM, pauses
+│   ├── phonolens_speak.py   # interview coach: Whisper transcript, pace, pauses, fillers, voice
+│   ├── webstatic.py         # static files served with Cache-Control: no-cache
+│   ├── config/              # coach.json (word stress), reading.json (leniency, WCPM bands),
+│   │                        #   speak.json (interview thresholds); teachers can edit these
 │   ├── server.py            # run the API + web app (and optionally Gradio) on a laptop
 │   └── web/                 # the web app, served at http://localhost:8000/
 │       ├── index.html
 │       ├── styles.css
-│       ├── app.js           # recording, shadowing, analysis views, comparison
+│       ├── data/            # packs.json (practice library), passages.json (reading),
+│       │                    #   interview.json (interview questions)
+│       ├── tests/           # node --test unit tests and recorder-check.html
 │       └── js/
+│           ├── main.js      # start-up, theme, navigation
+│           ├── core/        # router, recorder, API client, reference voice, view, text,
+│           │                #   spaced repetition, progress stats
+│           ├── pages/practice/  # home: practice flow, results, word retry, library, drills, history
+│           ├── pages/plan/      # my plan (daily review from spaced repetition)
+│           ├── pages/reading/   # reading fluency page
+│           ├── pages/interview/ # interview coach page
 │           ├── mouth.js     # mouth-position diagrams for every phone
 │           └── drills.js    # sound drill sets and drill recommendations
+├── scripts/
+│   ├── tune_stress.py       # false flags of the stress check on reference speech
+│   └── tune_reading.py      # reading leniency vs teacher-marked recordings
+├── tests/                   # pytest (fast tests + slow tests on the real model)
 ├── docs/figures/            # plots exported from the notebooks
 ├── requirements.txt
 └── README.md
@@ -191,6 +211,10 @@ pip install -r requirements.txt
 pip install scikit-learn==1.6.1   # the scorer was pickled with this exact version
 ```
 
+The Interview coach transcribes answers locally with `faster-whisper` (installed by `requirements.txt`). Its "small" model (~500 MB) downloads the first time someone answers a question, so the server itself still starts quickly.
+
+On Windows with Smart App Control, recent unsigned builds of `regex` are blocked from loading; `requirements.txt` pins `regex>=2025.10.22,<2026.11` (2025.11.3 works).
+
 For an NVIDIA GPU, install the CUDA build of PyTorch first (for example `pip install torch --index-url https://download.pytorch.org/whl/cu128` for RTX 50-series cards). The app also runs on CPU, just more slowly.
 
 **3. Run.**
@@ -212,11 +236,39 @@ The model takes a minute or two to load. Then open:
 - The reference voice uses Microsoft's online neural voices through `edge-tts`, so it needs internet; only the sentence text is sent, never your recording. Offline, the app falls back to the browser's own voice.
 - Allow microphone access for `localhost` when the browser asks.
 
+### Tests
+
+```bash
+pip install -r requirements-dev.txt
+python tests/fixtures/make_fixtures.py   # once, needs internet: reference-voice audio for the slow tests
+python -m pytest                          # slow tests run when src/phonolens-ft and the fixtures exist
+node --test "src/web/tests/*.test.mjs"    # front-end helpers
+```
+
+With the server running, `http://localhost:8000/tests/recorder-check.html` records a test tone through the app's recorder (fake microphone, your mic is not used), blocks the page for 400 ms mid-recording and checks the audio for clicks. Recording runs in an AudioWorklet on the audio thread, so a busy page no longer garbles it; if the microphone itself cuts out (exact silence mid-sound, often a Bluetooth headset), the app warns instead of scoring the broken clip silently.
+
+`scripts/tune_reading.py DIR` compares the Reading page's word judgements with teacher-marked recordings (`<name>.wav` + `<name>.json` holding the passage and the indexes of misread words) for a range of leniency values; without `DIR` it measures false alarms on the reference voices. Results so far are noted in `src/config/reading.json`.
+
+`scripts/tune_stress.py` measures how often the word-stress check flags correctly stressed reference speech for a range of margins (and, with `--wrong DIR`, how often it catches deliberately wrong stress). The chosen settings live in `src/config/coach.json`.
+
 ## The web app
 
-The web app at `http://localhost:8000/` follows a simple flow: listen, speak, improve.
+The web app at `http://localhost:8000/` has five pages in the sidebar:
 
-- **Practice card.** Pick a practice sentence or type your own. Each word is shown with its expected sounds; click a word to hear it read slowly. Tap the big mic (or press **Space**) and read the sentence; recording stops by itself when you finish.
+- **Home**: say a sentence and see every sound (details below). Before your first recording it explains what PhonoLens does and shows your progress: sentences practised, recent average, best score and streak.
+- **Practice library**: ready-made sets to work through one item at a time.
+- **My plan**: five minutes a day. Sounds you miss come back for review on a spaced-repetition schedule until they stick; a "this seems wrong" button lets you dispute a verdict (only the verdict is saved, never audio).
+- **Reading**: for students. Pick a passage (Class 6-8, 9-10, 11-12 and college; or paste your own) and read it aloud for up to 150 s. The report gives words correct per minute, accuracy, a level band (on track / building / needs more practice), the passage coloured by word (correct, misread, skipped, not reached) with hesitation marks, and a button to practise the missed words. Words are judged leniently as whole words; the leniency and bands live in `src/config/reading.json`.
+- **Interview coach**: pick an interview, viva or presentation question (or type your own), optionally take 15 s to prepare, then answer in your own words for up to two minutes. The answer is transcribed on your machine and you get pace (words per minute), pauses, filler words (*um, uh*, and overused *basically, actually, like, you know, I mean*), voice variety (pitch spread in semitones) and the least clear words, each with a verdict and one tip, plus the transcript with fillers and long pauses highlighted. Reading the question back instead of answering is detected and you are asked to answer it. Thresholds live in `src/config/speak.json`.
+
+Home follows a simple flow: listen, speak, improve.
+
+- **Coach view and Expert view.** Coach view (the default) shows your score, the one or two things to fix first, and a retry button. Expert view (toggle at the top right) adds every sound with its score, the spectrogram, the vowel chart and IPA.
+- **Plain spelling.** Every word is respelled the way it sounds, with the stressed part in capitals (*vegetable* → VEJ-tuh-bul). Feedback reads "Say **VEST**, not **WEST**". IPA is still there on hover and in Expert view.
+- **Practice library.** 📚 *Practice library* opens word lists and real-life sentences: commonly mispronounced words (*vegetable, Wednesday, island, schedule…*, with every accepted pronunciation allowed), self-introduction, interview answers, presentation openers, customer-call phrases, and classroom/viva lines. You can also paste your own script: it is split into sentences you practise one by one.
+- **Practice card.** Pick a practice sentence or type your own. Click a word to hear it read slowly. Tap the big mic (or press **Space**) and read the sentence; recording stops by itself when you finish.
+- **Retry one word.** After a recording, tap any coloured word (or *Retry this word*) to say just that word again and see whether it improved. The sentence score is not changed.
+- **Word stress and extra sounds.** Long words are checked for which part you stressed (*KUM-fer-tuh-bul*, not *kum-FER-tuh-bul*), shown with a bar per syllable. Added sounds, such as an S in *island*, are pointed out too. Neither changes the score.
 - **Shadowing mode.** The app reads the sentence aloud, beeps, then listens to you repeat it, all in one tap.
 - **Correct pronunciation.** Play the sentence in a fluent Indian-English voice (female or male), at normal speed or slowly.
 - **Results.** An overall score plus a count of sounds that were *clear*, *Indian-English variants* (never counted against you), *almost*, or *need work*. The words in the sentence change colour to match. A "How is this score worked out?" link explains the scoring.
@@ -241,6 +293,7 @@ The web app at `http://localhost:8000/` follows a simple flow: listen, speak, im
 |---|---|---|
 | `audio` | file | any format ffmpeg can read, including browser WebM |
 | `text` | string | the sentence the speaker was reading |
+| `alts` | string, optional | for a single word: JSON list of accepted ARPAbet pronunciations with stress digits, e.g. `["AO1 F AH0 N", "AO1 F T AH0 N"]`; the best-matching one is used and returned as `pron_used` |
 
 ```bash
 curl -X POST http://localhost:8000/analyze \
@@ -248,21 +301,24 @@ curl -X POST http://localhost:8000/analyze \
   -F "text=The thin vest was very warm."
 ```
 
-Returns an overall score, a `summary` (counts of `correct`, `variant`, `almost`, `error` phones), per-word and per-phone results (`expected`, `heard`, `status`, `ok`, `accent_variant`, `score`, `start`, `end`, `tip`), measured vowel formants, and feedback tips. Returns **422** with a message if the recording contains no speech or a different sentence. CORS is open, so another front end can call it directly.
+Returns an overall score, a `summary` (counts of `correct`, `variant`, `almost`, `error` phones, plus `extra` sounds and flagged `stress`), per-word results (`respell`, `extra`, and `stress`: expected/detected syllable, `flagged`, `syllables`, `prominence`), per-phone results (`expected`, `heard`, `status`, `ok`, `accent_variant`, `score`, `start`, `end`, `tip`, `heard_respell`), measured vowel formants, and feedback tips. Stress and extra sounds never change the scores. Returns **422** with a message if the recording contains no speech or a different sentence. CORS is open, so another front end can call it directly.
 
 | Endpoint | Returns |
 |---|---|
 | `GET /prompts` | the built-in practice sentences |
-| `GET /pronounce?text=...` | the expected phones for each word |
+| `GET /pronounce?text=...` | the expected phones, stress and plain respelling for each word |
 | `GET /tts?text=...&voice=female\|male&rate=normal\|slow` | the sentence read by an Indian-English neural voice (`audio/mpeg`) |
 | `GET /norms` | Indian-English vowel targets used for the vowel chart |
-| `GET /health` | `{ "status": "ok", "device": "cuda", "scorer": true, "norms": true }` |
+| `GET /health` | `{ "status": "ok", "device": "cuda", "scorer": true, "norms": true, "whisper": "loaded" }` (or `"not_loaded"` before the first answer) |
+| `POST /reading` | form: `audio`, `text` (the passage, up to 400 words), `level`; returns per-word `status` (`correct`, `misread`, `skipped`, `not_reached`) with times, a `summary` (`wcpm`, `accuracy`, `hesitations`, `long_pauses`, `reading_seconds`) and a `band` |
+| `POST /speak` | form: `audio` (up to 120 s), optional `prompt` id and `question` text; returns `metrics` (`pace`, `pauses`, `fillers`, `variety`, `clarity`, each with `verdict`, `label`, `tip`), the labelled `transcript` and `pauses`; 422 if there is too little speech or the question was only read back |
+| `POST /feedback` | JSON: a disputed verdict (`text`, `word`, `expected`, `heard`, `score`, `status`, `comment`), appended to `src/feedback/` (gitignored); no audio |
 
 ## Things I'd add next
 
 - Make Rule B fair, not just lenient: calibrate thresholds per first-language group so the flag-rate spread on Svarah shrinks instead of grows.
 - Get labelled Indian English mispronunciation data. The Hindi test labels come from US annotators, so "error" still partly means "not American".
-- Add prosody feedback (stress and intonation), since the pitch track is already there.
+- Add intonation feedback for sentences (word stress is in; sentence melody is not).
 - A live vowel chart that updates while you speak.
-- Word-level re-recording, so a learner can retry just the word they got wrong.
+- Tune the Reading leniency and the stress check on real student recordings (the tuning scripts are ready).
 - Distil the model so it runs comfortably on a laptop CPU or a phone.
