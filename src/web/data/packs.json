@@ -1,0 +1,137 @@
+{
+  "packs": [
+    {
+      "id": "classic", "title": "Classic sentences", "kind": "sentences",
+      "hint": "The original practice sentences",
+      "items": [
+        {"text": "The thin vest was very warm."},
+        {"text": "This is the third Thursday of the month."},
+        {"text": "Zebras at the zoo were very lazy."},
+        {"text": "She sells sea shells on the seashore."},
+        {"text": "The cat sat on a bad mat."},
+        {"text": "Please wait at the gate for the boat."},
+        {"text": "We were worried about the weather."},
+        {"text": "Measure the pleasure of the treasure."}
+      ]
+    },
+    {
+      "id": "mispronounced", "title": "Commonly mispronounced words", "kind": "words",
+      "hint": "One word at a time · stress and silent letters",
+      "items": [
+        {"text": "vegetable", "note": "Three parts, not four: VEJ-tuh-bul."},
+        {"text": "comfortable", "note": "Stress the first part: KUM-fer-tuh-bul."},
+        {"text": "often", "alts": ["AO1 F AH0 N", "AO1 F T AH0 N"], "note": "With or without the T are both fine."},
+        {"text": "schedule", "alts": ["S K EH1 JH UH0 L", "SH EH1 JH UW0 L"], "note": "SKEJ-ool or SHED-yool are both fine."},
+        {"text": "data", "alts": ["D EY1 T AH0", "D AE1 T AH0", "D AA1 T AH0"], "note": "DAY-tuh and DAH-tuh are both fine."},
+        {"text": "pronunciation", "note": "It is pro-NUN-see-ay-shun, not pro-NOUN-."},
+        {"text": "Wednesday", "note": "The first D is silent: WENZ-day."},
+        {"text": "island", "note": "The S is silent: EYE-lund."},
+        {"text": "debris", "note": "The final S is silent: duh-BREE."},
+        {"text": "mischievous", "note": "Three parts, stress the first: MIS-chi-vus."},
+        {"text": "development", "note": "Stress the second part: di-VEL-up-ment."},
+        {"text": "hotel", "note": "Stress the second part: hoh-TEL."},
+        {"text": "event", "note": "Stress the second part: i-VENT."},
+        {"text": "determine", "note": "Stress the second part: di-TER-min."},
+        {"text": "chaos", "note": "It starts with a K sound: KAY-os."},
+        {"text": "colleague", "note": "Stress the first part: KOL-eeg."},
+        {"text": "genre", "note": "It starts with a soft ZH sound: ZHAHN-ruh."},
+        {"text": "suite", "note": "Sounds like 'sweet'."},
+        {"text": "salmon", "note": "The L is silent: SAM-un."},
+        {"text": "receipt", "note": "The P is silent: ri-SEET."},
+        {"text": "women", "note": "The first part rhymes with 'him': WIM-in."},
+        {"text": "February", "alts": ["F EH1 B R UW0 EH2 R IY0", "F EH1 B Y UW0 EH2 R IY0"], "note": "Stress the first part: FEB-roo-air-ee."},
+        {"text": "library", "note": "Keep both R sounds: LYE-brer-ee."},
+        {"text": "clothes", "note": "One part, with a soft TH: KLOHDHZ."},
+        {"text": "months", "note": "Say the TH before the S."},
+        {"text": "sixth", "note": "Say the K, S and TH: SIKSTH."},
+        {"text": "specific", "note": "Start straight on the S: spuh-SIF-ik."},
+        {"text": "ask", "note": "S before K: ASK, not AKS."},
+        {"text": "also", "note": "Stress the first part: AWL-soh."},
+        {"text": "picture", "note": "Two parts: PIK-cher."},
+        {"text": "either", "alts": ["IY1 DH ER0", "AY1 DH ER0"], "note": "EE-dher and EYE-dher are both fine."},
+        {"text": "tomato", "alts": ["T AH0 M EY1 T OW2", "T AH0 M AA1 T OW2"], "note": "tuh-MAY-toh and tuh-MAH-toh are both fine."}
+      ]
+    },
+    {
+      "id": "intro", "title": "Self-introduction", "kind": "sentences",
+      "hint": "Introduce yourself clearly",
+      "items": [
+        {"text": "Good morning, my name is Priya and I am a final year student."},
+        {"text": "I am studying computer science at a college in Bengaluru."},
+        {"text": "I grew up in a small town and moved to the city for my studies."},
+        {"text": "In my free time, I enjoy reading, cricket and photography."},
+        {"text": "I recently finished an internship with a software company."},
+        {"text": "My strongest subjects are mathematics and data structures."},
+        {"text": "I speak English, Hindi and a little Tamil."},
+        {"text": "I am a quick learner and I enjoy working in a team."},
+        {"text": "My goal is to become a data scientist in the next three years."},
+        {"text": "Thank you for giving me the chance to introduce myself."}
+      ]
+    },
+    {
+      "id": "interview", "title": "Interview answers", "kind": "sentences",
+      "hint": "Common interview lines",
+      "items": [
+        {"text": "Thank you for inviting me to this interview."},
+        {"text": "I am applying for this role because it matches my skills and interests."},
+        {"text": "One of my strengths is that I stay calm under pressure."},
+        {"text": "A weakness I am working on is speaking up early in meetings."},
+        {"text": "In my last project, I was responsible for testing and documentation."},
+        {"text": "We finished the project two weeks before the deadline."},
+        {"text": "I solved the problem by breaking it into smaller steps."},
+        {"text": "I would like to grow into a leadership role over time."},
+        {"text": "I am comfortable working with new tools and technologies."},
+        {"text": "Could you tell me more about the team I would be working with?"},
+        {"text": "I am available to join from the first week of next month."}
+      ]
+    },
+    {
+      "id": "presentation", "title": "Presentation openers", "kind": "sentences",
+      "hint": "Start and steer a talk",
+      "items": [
+        {"text": "Good afternoon everyone, and thank you for being here."},
+        {"text": "Today I will talk about how we improved our water supply system."},
+        {"text": "My presentation has three parts: the problem, our method and the results."},
+        {"text": "Let me begin with a short question for all of you."},
+        {"text": "As you can see on this slide, the numbers rose every month."},
+        {"text": "This brings me to the most important point of my talk."},
+        {"text": "To summarise, our approach was faster, cheaper and more reliable."},
+        {"text": "I would be happy to take any questions now."},
+        {"text": "Thank you very much for your attention."},
+        {"text": "If you would like to know more, please speak to me after the session."}
+      ]
+    },
+    {
+      "id": "calls", "title": "Customer-call phrases", "kind": "sentences",
+      "hint": "Clear phrases for phone and support calls",
+      "items": [
+        {"text": "Thank you for calling. How may I help you today?"},
+        {"text": "May I have your full name and registered phone number, please?"},
+        {"text": "I understand your concern, and I will help you with this."},
+        {"text": "Please stay on the line while I check the details."},
+        {"text": "Thank you for waiting. I have the information now."},
+        {"text": "Your request has been registered and you will receive a message shortly."},
+        {"text": "Is there anything else I can help you with?"},
+        {"text": "I am sorry for the inconvenience this has caused."},
+        {"text": "I will transfer your call to the right team now."},
+        {"text": "Thank you for your patience. Have a wonderful day."}
+      ]
+    },
+    {
+      "id": "viva", "title": "Classroom and viva", "kind": "sentences",
+      "hint": "Explain your work to a teacher or panel",
+      "items": [
+        {"text": "The aim of my project is to detect errors in spoken English."},
+        {"text": "We collected the data from three different sources."},
+        {"text": "The model was trained for twelve epochs on a single GPU."},
+        {"text": "Our method improved accuracy by nearly ten percent."},
+        {"text": "The main limitation is the small size of the test set."},
+        {"text": "In future work, we would like to add more languages."},
+        {"text": "Could you please repeat the question, sir?"},
+        {"text": "I believe the answer is the second option, because it is more efficient."},
+        {"text": "We compared our results with two published baselines."},
+        {"text": "Thank you, ma'am. That is a very good point."}
+      ]
+    }
+  ]
+}
