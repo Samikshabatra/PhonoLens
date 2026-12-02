@@ -211,7 +211,7 @@ pip install -r requirements.txt
 pip install scikit-learn==1.6.1   # the scorer was pickled with this exact version
 ```
 
-The Interview coach transcribes answers locally with `faster-whisper` (installed by `requirements.txt`). Its "small" model (~500 MB) downloads the first time someone answers a question, so the server itself still starts quickly.
+The Interview coach transcribes answers locally with OpenAI Whisper "small" through the `transformers` speech-recognition pipeline (PyTorch, already needed for the pronunciation model). The model (~1 GB) downloads the first time someone answers a question, so the server itself still starts quickly. `faster-whisper` is not used: on Windows with Smart App Control its native libraries (`ctranslate2`, `av`) are blocked from loading.
 
 On Windows with Smart App Control, recent unsigned builds of `regex` are blocked from loading; `requirements.txt` pins `regex>=2025.10.22,<2026.11` (2025.11.3 works).
 

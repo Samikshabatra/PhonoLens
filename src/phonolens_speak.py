@@ -208,39 +208,64 @@ def least_clear(results, n=5, min_letters=3):
     return sorted(best.values(), key=lambda x: x["score"])[:n]
 
 
-class Transcriber:
-    """faster-whisper "small", loaded on first use (keeps server startup fast)."""
+def segments_from_words(words, gap_s=0.8, max_s=15.0):
+    """Group timed words into segments [{start, end, text}]: a new segment starts after a pause of
+    gap_s or more, or when a segment would grow past max_s (kept short for the pronunciation check)."""
+    segs, cur = [], []
+    for w in words:
+        if cur and (w["start"] - cur[-1]["end"] >= gap_s or w["end"] - cur[0]["start"] > max_s):
+            segs.append(cur); cur = []
+        cur.append(w)
+    if cur:
+        segs.append(cur)
+    return [{"start": float(s[0]["start"]), "end": float(s[-1]["end"]), "text": " ".join(w["word"] for w in s)}
+            for s in segs]
 
-    def __init__(self, model="small", device=None):
-        self.model_name, self.device, self.model = model, device, None
+
+class Transcriber:
+    """Whisper "small" through the transformers (PyTorch) speech-recognition pipeline, loaded on
+    first use so the server starts quickly. faster-whisper is not used: its native libraries
+    (ctranslate2, av) are blocked by Windows Smart App Control on some machines, while torch and
+    transformers are already required by the pronunciation model. `pipe` lets tests pass a stand-in."""
+
+    def __init__(self, model="small", device=None, pipe=None, prompt_ids=None):
+        self.model_name, self.device, self.pipe, self.prompt_ids = model, device, pipe, prompt_ids
         self.lock = threading.Lock()
 
     @property
     def loaded(self):
-        return self.model is not None
+        return self.pipe is not None
 
     def _load(self):
-        from faster_whisper import WhisperModel
-        dev = self.device
-        if dev is None:
-            import ctranslate2
-            dev = "cuda" if ctranslate2.get_cuda_device_count() > 0 else "cpu"
-        try:
-            self.model = WhisperModel(self.model_name, device=dev, compute_type="float16" if dev == "cuda" else "int8")
-        except Exception:
-            if dev == "cpu":
-                raise
-            self.model = WhisperModel(self.model_name, device="cpu", compute_type="int8")
+        import torch
+        from transformers import pipeline
+        dev = self.device or ("cuda:0" if torch.cuda.is_available() else "cpu")
+        dtype = torch.float16 if dev.startswith("cuda") else torch.float32
+        self.pipe = pipeline("automatic-speech-recognition", model=f"openai/whisper-{self.model_name}",
+                             dtype=dtype, device=dev)
+        # Whisper tends to drop "um" and "uh"; a prompt written with fillers keeps them.
+        self.prompt_ids = self.pipe.tokenizer.get_prompt_ids(WHISPER_PROMPT, return_tensors="pt").to(self.pipe.device)
 
     def __call__(self, wav):
         """[{word, start, end}] and the segments [{start, end, text}] for 16 kHz float audio."""
         with self.lock:
-            if self.model is None:
+            if self.pipe is None:
                 self._load()
-            segs, _ = self.model.transcribe(np.asarray(wav, dtype=np.float32), language="en",
-                                            word_timestamps=True, initial_prompt=WHISPER_PROMPT,
-                                            condition_on_previous_text=False, vad_filter=False)
-            segs = list(segs)
-        words = [{"word": w.word.strip(), "start": round(float(w.start), 2), "end": round(float(w.end), 2)}
-                 for s in segs for w in (s.words or []) if w.word.strip()]
-        return words, [{"start": float(s.start), "end": float(s.end), "text": s.text.strip()} for s in segs]
+            # No chunk_length_s: Whisper's own long-form decoding keeps every word of answers over
+            # 30 s (the pipeline's experimental chunking dropped about a third of a 66 s answer).
+            gen = {"language": "en", "task": "transcribe"}
+            if self.prompt_ids is not None:
+                gen.update(prompt_ids=self.prompt_ids, prompt_condition_type="first-segment")
+            out = self.pipe({"raw": np.asarray(wav, dtype=np.float32).copy(), "sampling_rate": 16000},
+                            return_timestamps="word", generate_kwargs=gen)
+        words, last_end = [], 0.0
+        for c in out.get("chunks") or []:
+            text = (c.get("text") or "").strip()
+            if not text:
+                continue
+            start, end = (c.get("timestamp") or (None, None))
+            start = last_end if start is None else float(start)
+            end = start + 0.3 if end is None or float(end) <= start else float(end)
+            words.append({"word": text, "start": round(start, 2), "end": round(end, 2)})
+            last_end = end
+        return words, segments_from_words(words)

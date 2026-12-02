@@ -16,4 +16,5 @@ uvicorn
 python-multipart
 gradio
 edge-tts
-faster-whisper  # interview coach: local speech-to-text with word timestamps
+# interview coach: Whisper "small" runs through transformers + torch (above); faster-whisper is not
+# used because its native libraries (ctranslate2, av) are blocked by Windows Smart App Control
