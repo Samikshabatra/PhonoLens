@@ -117,17 +117,35 @@ def unknown_symbols(s):
 _G2P = None
 
 
+# NLTK data (pronunciation dictionary, part-of-speech tagger) is kept inside the project.
+# A server started by a packaged app (e.g. the Claude desktop app) sees a redirected AppData
+# folder, which NLTK's path security check rejects, so AppData cannot be relied on.
+import os as _os
+NLTK_DIR = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".nltk_data")
+_NLTK_RESOURCES = {"averaged_perceptron_tagger_eng": "taggers", "averaged_perceptron_tagger": "taggers",
+                   "cmudict": "corpora"}
+
+
+def _ensure_nltk_data():
+    import nltk
+    _os.makedirs(NLTK_DIR, exist_ok=True)
+    if NLTK_DIR in nltk.data.path:
+        nltk.data.path.remove(NLTK_DIR)
+    nltk.data.path.insert(0, NLTK_DIR)
+    for name, kind in _NLTK_RESOURCES.items():
+        if not _os.path.isdir(_os.path.join(NLTK_DIR, kind, name)):
+            try:
+                nltk.download(name, download_dir=NLTK_DIR, quiet=True)
+            except Exception:
+                pass
+
+
 def text_to_phones(text):
     """English text -> canonical CMU-39 phones (via g2p_en: CMUdict + neural fallback).
     Same phone inventory as L2-ARCTIC and speechocean762, so everything is comparable."""
     global _G2P
     if _G2P is None:
-        import nltk
-        for r in ("averaged_perceptron_tagger_eng", "averaged_perceptron_tagger", "cmudict"):
-            try:
-                nltk.download(r, quiet=True)
-            except Exception:
-                pass
+        _ensure_nltk_data()
         from g2p_en import G2p
         _G2P = G2p()
     return arpabet_to_phones([t for t in _G2P(text) if t.strip()])

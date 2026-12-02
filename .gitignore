@@ -19,3 +19,6 @@ venv/
 
 # learners' disputed verdicts (opt-in, no audio)
 src/feedback/
+
+# NLTK pronunciation dictionary and tagger, downloaded on first use
+src/.nltk_data/
